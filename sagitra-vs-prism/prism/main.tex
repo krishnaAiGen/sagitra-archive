@@ -1,0 +1,88 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+
+% Core packages
+\usepackage{amsmath,amssymb}
+\usepackage{tikz-cd}
+\usepackage{multicol}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+% Paragraphs
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1\baselineskip}
+
+\title{Federated Learning: Privacy-Preserving Distributed Optimization for Collaborative Machine Learning}
+\author{Author Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Federated learning (FL) is a distributed machine learning paradigm in which multiple clients collaboratively train a shared model while keeping raw data local. This paper provides a concise research overview of FL, focusing on its motivation, relation to prior distributed learning approaches, and a methodology for training and evaluating federated models. We discuss the canonical Federated Averaging algorithm, the challenges introduced by non-independent and identically distributed client data, communication constraints, privacy risks, and common mitigation techniques such as secure aggregation and differential privacy. The paper argues that FL is most useful when data are naturally decentralized and sensitive, but its practical success depends on carefully balancing statistical performance, systems efficiency, privacy protection, and fairness across clients.
+\end{abstract}
+
+\section{Introduction}
+Modern machine learning systems often require large and diverse datasets, yet many important data sources are distributed across personal devices, hospitals, banks, vehicles, and organizations that cannot freely pool raw records. Federated learning addresses this tension by moving model training to the data rather than moving data to a central server. In a typical FL workflow, a server distributes a model to participating clients; each client updates the model using its local dataset; and the server aggregates the resulting updates into a new global model \cite{mcmahan2017communication,kairouz2021advances}.
+
+The appeal of FL is strongest in domains where data are sensitive, regulated, or expensive to centralize. For example, mobile keyboard prediction can benefit from personal typing histories without uploading every typed message, and medical modeling can learn from multiple institutions without directly sharing patient records. However, FL should not be understood as a complete privacy solution by itself. Model updates can still leak information about local examples, and adversarial participants may poison training or infer private attributes \cite{zhu2019deep,bagdasaryan2020backdoor}. Consequently, real deployments commonly combine FL with privacy and security mechanisms such as secure aggregation, differential privacy, robust aggregation, and careful client selection \cite{bonawitz2017practical,dwork2006calibrating}.
+
+This paper surveys the core ideas behind FL and proposes a general methodology for conducting FL research experiments. The main research question is: how can a federated system train an accurate global model while respecting decentralization, limited communication, statistical heterogeneity, and privacy constraints? The remainder of the paper reviews related work, describes a methodology based on iterative local training and global aggregation, and identifies evaluation criteria for comparing FL approaches.
+
+\section{Related Work}
+Federated learning builds on distributed optimization, privacy-preserving data analysis, and large-scale machine learning. Earlier distributed learning methods often assumed that data were centrally available and could be partitioned across compute nodes in a data center. In contrast, FL assumes that data are generated and stored by autonomous clients, that client availability may be intermittent, and that local datasets may vary substantially in size and distribution \cite{kairouz2021advances,li2020federated}.
+
+The foundational algorithm for modern FL is Federated Averaging (FedAvg), introduced by McMahan et al. \cite{mcmahan2017communication}. FedAvg reduces communication cost by allowing each selected client to perform multiple local stochastic gradient descent steps before sending an update to the server. The server then computes a weighted average of client models, typically weighting each client by the number of local training examples. This approach differs from synchronous distributed stochastic gradient descent because it tolerates partial participation and performs more computation locally between communication rounds.
+
+Subsequent work has addressed statistical heterogeneity, one of the defining difficulties of FL. When client data are non-IID, local updates may drift toward client-specific objectives and slow or destabilize global convergence. FedProx adds a proximal term to local objectives to restrict harmful client drift and improve robustness under heterogeneous conditions \cite{li2020federated}. Other research directions include personalization, clustered FL, and multi-task FL, where the goal is not a single universal model but a family of related models adapted to client-specific distributions \cite{smith2017federated}.
+
+Privacy and security are also central to FL. Secure aggregation protocols allow the server to observe only the aggregate of client updates rather than individual updates \cite{bonawitz2017practical}. Differential privacy provides a formal framework for limiting the influence of any individual record on the released model or update \cite{dwork2006calibrating}. Nevertheless, gradient leakage attacks demonstrate that model updates may reveal sensitive training examples if unprotected \cite{zhu2019deep}. Byzantine-robust and poisoning-resistant aggregation methods have therefore become important, especially in open or weakly trusted networks \cite{bagdasaryan2020backdoor}.
+
+\section{Methodology}
+This section describes a baseline methodology for studying FL in a reproducible research setting. The methodology can be used with image, text, tabular, or medical datasets, provided that the centralized dataset is partitioned into simulated clients or real client datasets are available.
+
+\subsection{Problem Formulation}
+Assume there are $K$ clients. Client $k$ owns a local dataset $D_k$ with $n_k = |D_k|$ examples. The total number of examples is $n = \sum_{k=1}^{K} n_k$. The objective is to learn model parameters $w$ that minimize the weighted empirical risk
+\begin{equation}
+    \min_{w} F(w) = \sum_{k=1}^{K} \frac{n_k}{n} F_k(w),
+\end{equation}
+where $F_k(w)$ is the local loss on client $k$. In classification tasks, $F_k$ may be the cross-entropy loss; in regression tasks, it may be mean squared error.
+
+\subsection{Federated Averaging Procedure}
+The baseline training procedure follows FedAvg. At communication round $t$, the server samples a subset $S_t$ of available clients and broadcasts the current global model $w_t$. Each selected client initializes its local model with $w_t$ and performs $E$ epochs of local stochastic optimization on $D_k$ using learning rate $\eta$. Client $k$ returns an updated model $w_{t+1}^{k}$ or a model delta to the server. The server aggregates updates as
+\begin{equation}
+    w_{t+1} = \sum_{k \in S_t} \frac{n_k}{\sum_{j \in S_t} n_j} w_{t+1}^{k}.
+\end{equation}
+This weighted aggregation gives larger influence to clients with more local examples while preserving the decentralized training process \cite{mcmahan2017communication}.
+
+\subsection{Experimental Design}
+A rigorous FL experiment should vary both statistical and systems conditions. Statistical heterogeneity can be simulated by partitioning data with a Dirichlet distribution over labels or by assigning disjoint label groups to clients. Systems heterogeneity can be simulated by varying client compute speeds, local dataset sizes, dropout probability, and communication bandwidth. Important independent variables include the number of clients $K$, client participation rate, number of local epochs $E$, batch size, learning rate, aggregation rule, and privacy mechanism.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Evaluation Dimension} & \textbf{Example Metrics} \\
+\midrule
+Model performance & Accuracy, F1 score, loss, calibration error \\
+Communication efficiency & Rounds to target accuracy, bytes transmitted \\
+Robustness & Performance under non-IID data, dropout, noisy clients \\
+Privacy & Differential privacy budget, leakage attack success rate \\
+Fairness & Worst-client accuracy, variance across client performance \\
+\bottomrule
+\end{tabular}
+\caption{Recommended evaluation dimensions for federated learning experiments.}
+\label{tab:evaluation}
+\end{table}
+
+\subsection{Privacy and Security Controls}
+Because FL does not automatically prevent information leakage, the methodology should include explicit privacy and security controls. Secure aggregation can be used when the server should not inspect individual client updates \cite{bonawitz2017practical}. Differential privacy can be implemented by clipping client updates and adding calibrated noise before aggregation \cite{dwork2006calibrating}. Robust aggregation or anomaly detection can be added when malicious clients may submit poisoned updates \cite{bagdasaryan2020backdoor}. These controls should be evaluated jointly with accuracy because stronger privacy or robustness may reduce model utility.
+
+\section{Conclusion}
+Federated learning offers a practical framework for collaborative model training across decentralized and sensitive datasets. Its central contribution is not merely distributing computation, but changing the data governance model: raw data remain local while model updates support shared learning. The methodology outlined in this paper emphasizes FedAvg as a baseline, explicit modeling of statistical and systems heterogeneity, and evaluation across accuracy, communication, privacy, robustness, and fairness. Future research should continue to improve personalized FL, trustworthy aggregation, and privacy accounting for real-world deployments.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
